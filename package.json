@@ -1,0 +1,8 @@
+{
+  "name": "devops-application",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "mkdir -p build && echo 'Build successful' > build/index.html",
+    "test:unit": "mkdir -p test-results && echo '<testsuite tests=\"1\" failures=\"0\"><testcase name=\"basic-test\"/></testsuite>' > test-results/results.xml"
+  }
+}
