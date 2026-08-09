@@ -132,6 +132,24 @@ pipeline {
                 echo "Deployed to production by: ${DEPLOYER}"
             }
         }
+stage('Deploy with Ansible') {
+    steps {
+        ansiblePlaybook(
+            playbook: 'ansible/deploy-app.yml',
+            inventory: 'ansible/inventory/staging.ini',
+            extras: '--extra-vars "app_version=${BUILD_NUMBER}"'
+        )
+    }
+}
+
+stage('Run Ansible Ad-hoc Commands') {
+    steps {
+        sh '''
+            ansible all -i ansible/inventory/staging.ini \
+                -m shell -a "systemctl status myapp"
+        '''
+    }
+}
     }
 
     post {
