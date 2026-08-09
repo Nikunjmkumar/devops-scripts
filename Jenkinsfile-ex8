@@ -23,7 +23,9 @@ pipeline {
         stage('Build & Test') {
             parallel {
                 stage('Application Build') {
-                    agent any
+                    agent {
+    docker { image 'node:16' }
+}
                     steps {
                         sh '''
                             npm install
