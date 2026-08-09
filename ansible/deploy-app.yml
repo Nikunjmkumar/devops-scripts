@@ -1,0 +1,8 @@
+---
+- name: Deploy application
+  hosts: all
+  become: false
+  tasks:
+    - name: Show application version
+      debug:
+        msg: "Deploying application version {{ app_version }}"
