@@ -133,6 +133,7 @@ pipeline {
             }
         }
 stage('Deploy with Ansible') {
+    agent any
     steps {
         ansiblePlaybook(
             playbook: 'ansible/deploy-app.yml',
