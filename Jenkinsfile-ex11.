@@ -1,0 +1,33 @@
+// Jenkinsfile with Terraform
+pipeline {
+    agent any
+
+    environment {
+        TF_VAR_environment = "${env.BRANCH_NAME == 'main' ? 'prod' : 'dev'}"
+    }
+
+    stages {
+        stage('Terraform Plan') {
+            steps {
+                dir('terraform') {
+                    sh '''
+                        terraform init
+                        terraform plan -out=tfplan
+                    '''
+                }
+            }
+        }
+
+        stage('Terraform Apply') {
+            when {
+                branch 'main'
+            }
+            steps {
+                input message: 'Apply Terraform changes?', ok: 'Apply'
+                dir('terraform') {
+                    sh 'terraform apply tfplan'
+                }
+            }
+        }
+    }
+}
