@@ -5,7 +5,7 @@ pipeline {
     environment {
         DOCKER_REGISTRY = 'your-registry.com'
         APP_NAME = 'devops-application'
-        KUBECONFIG = credentials('k8s-config')
+        
     }
 
     stages {
