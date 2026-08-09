@@ -144,6 +144,7 @@ stage('Deploy with Ansible') {
 }
 
 stage('Run Ansible Ad-hoc Commands') {
+    agent any
     steps {
         sh '''
             ansible all -i ansible/inventory/staging.ini \
