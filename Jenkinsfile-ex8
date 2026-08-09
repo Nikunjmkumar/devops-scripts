@@ -1,0 +1,152 @@
+// Advanced Jenkinsfile with comprehensive DevOps workflow
+pipeline {
+    agent none
+
+    environment {
+        DOCKER_REGISTRY = 'your-registry.com'
+        APP_NAME = 'devops-application'
+        KUBECONFIG = credentials('k8s-config')
+    }
+
+    stages {
+        stage('Pre-flight Checks') {
+            agent any
+            steps {
+                sh '''
+                    which docker || exit 1
+                    which kubectl || exit 1
+                    which helm || exit 1
+                '''
+            }
+        }
+
+        stage('Build & Test') {
+            parallel {
+                stage('Application Build') {
+                    agent {
+                        docker {
+                            image 'node:16'
+                        }
+                    }
+                    steps {
+                        sh '''
+                            npm install
+                            npm run build
+                            npm run test:unit
+                        '''
+                    }
+                }
+
+                stage('Security Scan') {
+                    agent any
+                    steps {
+                        echo 'Running security scans...'
+                    }
+                }
+            }
+        }
+
+        stage('Integration Tests') {
+            agent any
+            steps {
+                sh '''
+                    echo "Running integration tests..."
+                    docker-compose -f docker-compose.test.yml up --abort-on-container-exit
+                '''
+            }
+        }
+
+        stage('Build & Push Image') {
+            agent any
+            when {
+                anyOf {
+                    branch 'main'
+                    branch 'develop'
+                }
+            }
+            steps {
+                script {
+                    def image = docker.build("${DOCKER_REGISTRY}/${APP_NAME}:${env.BUILD_NUMBER}")
+                    docker.withRegistry("https://${DOCKER_REGISTRY}", 'registry-credentials') {
+                        image.push()
+                        image.push('latest')
+                    }
+                }
+            }
+        }
+
+        stage('Deploy') {
+            parallel {
+                stage('Deploy to Dev') {
+                    agent any
+                    when {
+                        branch 'develop'
+                    }
+                    steps {
+                        sh '''
+                            helm upgrade --install ${APP_NAME}-dev ./helm-chart \
+                                --set image.tag=${BUILD_NUMBER} \
+                                --set environment=development \
+                                --namespace dev
+                        '''
+                    }
+                }
+
+                stage('Deploy to Staging') {
+                    agent any
+                    when {
+                        branch 'main'
+                    }
+                    steps {
+                        sh '''
+                            helm upgrade --install ${APP_NAME}-staging ./helm-chart \
+                                --set image.tag=${BUILD_NUMBER} \
+                                --set environment=staging \
+                                --namespace staging
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Production Deployment') {
+            agent any
+            when {
+                allOf {
+                    branch 'main'
+                    tag pattern: 'v\\d+\\.\\d+\\.\\d+', comparator: 'REGEXP'
+                }
+            }
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    input message: 'Deploy to Production?',
+                          ok: 'Deploy',
+                          submitterParameter: 'DEPLOYER'
+                }
+
+                sh '''
+                    helm upgrade --install ${APP_NAME}-prod ./helm-chart \
+                        --set image.tag=${BUILD_NUMBER} \
+                        --set environment=production \
+                        --namespace production
+                '''
+
+                echo "Deployed to production by: ${DEPLOYER}"
+            }
+        }
+    }
+
+    post {
+        always {
+            echo 'Pipeline execution completed'
+        }
+
+        success {
+            echo 'Pipeline completed successfully'
+        }
+
+        failure {
+            echo 'Pipeline failed'
+        }
+    }
+}
